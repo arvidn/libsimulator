@@ -31,7 +31,7 @@ namespace sim { namespace aux {
 
 namespace {
 
-	template <typename T, typename cond = typename std::enable_if<std::is_pod<T>::value>::type>
+	template <typename T, typename cond = typename std::enable_if<std::is_trivially_copyable<T>::value>::type>
 	void write(std::fstream& o, T const& value)
 	{ o.write(reinterpret_cast<char const*>(&value), sizeof(value)); }
 
