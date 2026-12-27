@@ -352,13 +352,21 @@ namespace ip {
 	void tcp::socket::async_connect(tcp::endpoint const& target
 		, aux::function<void(boost::system::error_code const&)> h)
 	{
-		if (!m_open) open(target.protocol());
-
 		assert(h);
 		assert(!m_connect_handler);
 
-		// find remote socket
 		boost::system::error_code ec;
+		if (!m_open)
+		{
+			open(target.protocol(), ec);
+			if (ec)
+			{
+				post(m_io_service, aux::make_malloc(std::bind(std::move(h), ec)));
+				return;
+			}
+		}
+
+		// find remote socket
 		if (m_bound_to.address() == ip::address())
 		{
 			auto endpoint = ip::tcp::endpoint();
