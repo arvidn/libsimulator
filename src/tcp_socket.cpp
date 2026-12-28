@@ -438,15 +438,17 @@ namespace ip {
 		m_send_null_buffers = false;
 	}
 
-	void tcp::socket::async_write_some_impl(std::vector<boost::asio::const_buffer> const& bufs
+	void tcp::socket::async_write_some_impl(aux::const_buffers const& bufs
 		, aux::function<void(boost::system::error_code const&, std::size_t)> handler)
 	{
 		boost::system::error_code ec;
 		std::size_t const bytes_transferred = write_some_impl(bufs, ec);
 		if (ec == boost::system::error_code(error::would_block))
 		{
-			m_send_handler = std::move(handler);
+			// copy the buffers first, if it throws the handler must not be
+			// retained, since the caller considers the operation not started
 			m_send_buffer = bufs;
+			m_send_handler = std::move(handler);
 			return;
 		}
 
@@ -466,7 +468,7 @@ namespace ip {
 	}
 
 	std::size_t tcp::socket::write_some_impl(
-		std::vector<boost::asio::const_buffer> const& bufs
+		aux::const_buffers const& bufs
 		, boost::system::error_code& ec)
 	{
 		if (!m_open)
@@ -523,7 +525,7 @@ namespace ip {
 				p.overhead = 40;
 				p.hops = hops;
 				p.seq_nr = m_next_outgoing_seq++;
-				p.drop_fun = std::bind(&tcp::socket::packet_dropped, this, _1);
+				p.drop_fun = aux::make_malloc(std::bind(&tcp::socket::packet_dropped, this, _1));
 
 				send_packet(std::move(p));
 				ptr += packet_size;
@@ -548,7 +550,7 @@ namespace ip {
 	}
 
 	std::size_t tcp::socket::read_some_impl(
-		std::vector<boost::asio::mutable_buffer> const& bufs
+		aux::mutable_buffers const& bufs
 		, boost::system::error_code& ec)
 	{
 		// a zero-sized read always completes immediately with 0 bytes;
@@ -584,7 +586,7 @@ namespace ip {
 			return 0;
 		}
 
-		typedef std::vector<boost::asio::mutable_buffer> buffers_t;
+		typedef aux::mutable_buffers buffers_t;
 		m_recv_buffer = bufs;
 		buffers_t::iterator recv_iter = m_recv_buffer.begin();
 		int total_received = 0;
@@ -655,7 +657,7 @@ namespace ip {
 		return total_received;
 	}
 
-	void tcp::socket::async_read_some_impl(std::vector<boost::asio::mutable_buffer> const& bufs
+	void tcp::socket::async_read_some_impl(aux::mutable_buffers const& bufs
 		, aux::function<void(boost::system::error_code const&, std::size_t)> handler)
 	{
 		// a zero-sized read always completes immediately with 0 bytes

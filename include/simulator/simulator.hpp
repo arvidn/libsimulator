@@ -79,6 +79,12 @@ namespace sim
 		struct packet;
 		struct pcap;
 
+		// these model kernel memory, so they're allocated outside of operator new
+		using mutable_buffers = std::vector<boost::asio::mutable_buffer
+			, mallocator<boost::asio::mutable_buffer>>;
+		using const_buffers = std::vector<boost::asio::const_buffer
+			, mallocator<boost::asio::const_buffer>>;
+
 		// this is outgoing NIC bandwidth
 		constexpr int nic_bandwidth = 100000000; // 100 MB/s
 	}
@@ -530,7 +536,7 @@ namespace sim
 				, socket_base::message_flags flags
 				, boost::system::error_code& ec)
 			{
-				std::vector<asio::const_buffer> b(buffer_sequence_begin(bufs)
+				aux::const_buffers b(buffer_sequence_begin(bufs)
 					, buffer_sequence_end(bufs));
 				abort_send_handlers();
 				return send_to_impl(b, destination, flags, ec);
@@ -540,7 +546,7 @@ namespace sim
 			std::size_t send_to(ConstBufferSequence const& bufs
 				, udp::endpoint const& destination)
 			{
-				std::vector<asio::const_buffer> b(buffer_sequence_begin(bufs), buffer_sequence_end(bufs));
+				aux::const_buffers b(buffer_sequence_begin(bufs), buffer_sequence_end(bufs));
 				abort_send_handlers();
 				boost::system::error_code ec;
 				std::size_t ret = send_to_impl(b, destination, 0, ec);
@@ -556,7 +562,7 @@ namespace sim
 				, aux::function<void(boost::system::error_code const&
 					, std::size_t)> handler)
 			{
-				std::vector<asio::mutable_buffer> b(buffer_sequence_begin(bufs), buffer_sequence_end(bufs));
+				aux::mutable_buffers b(buffer_sequence_begin(bufs), buffer_sequence_end(bufs));
 				abort_recv_handlers();
 
 				async_receive_from_impl(b, nullptr, 0, std::move(handler));
@@ -568,7 +574,7 @@ namespace sim
 				, aux::function<void(boost::system::error_code const&
 					, std::size_t)> handler)
 			{
-				std::vector<asio::mutable_buffer> b(buffer_sequence_begin(bufs), buffer_sequence_end(bufs));
+				aux::mutable_buffers b(buffer_sequence_begin(bufs), buffer_sequence_end(bufs));
 				abort_recv_handlers();
 
 				async_receive_from_impl(b, &sender, 0, std::move(handler));
@@ -581,7 +587,7 @@ namespace sim
 				, aux::function<void(boost::system::error_code const&
 					, std::size_t)> handler)
 			{
-				std::vector<asio::mutable_buffer> b(buffer_sequence_begin(bufs), buffer_sequence_end(bufs));
+				aux::mutable_buffers b(buffer_sequence_begin(bufs), buffer_sequence_end(bufs));
 				abort_recv_handlers();
 
 				async_receive_from_impl(b, &sender, flags, std::move(handler));
@@ -600,7 +606,7 @@ namespace sim
 			std::size_t receive_from(BufferSequence const& bufs
 				, udp::endpoint& sender)
 			{
-				std::vector<asio::mutable_buffer> b(buffer_sequence_begin(bufs), buffer_sequence_end(bufs));
+				aux::mutable_buffers b(buffer_sequence_begin(bufs), buffer_sequence_end(bufs));
 				assert(!b.empty());
 				abort_recv_handlers();
 				boost::system::error_code ec;
@@ -614,7 +620,7 @@ namespace sim
 				, udp::endpoint& sender
 				, socket_base::message_flags)
 			{
-				std::vector<asio::mutable_buffer> b(buffer_sequence_begin(bufs), buffer_sequence_end(bufs));
+				aux::mutable_buffers b(buffer_sequence_begin(bufs), buffer_sequence_end(bufs));
 				assert(!b.empty());
 				abort_recv_handlers();
 				boost::system::error_code ec;
@@ -629,7 +635,7 @@ namespace sim
 				, socket_base::message_flags
 				, boost::system::error_code& ec)
 			{
-				std::vector<asio::mutable_buffer> b(buffer_sequence_begin(bufs), buffer_sequence_end(bufs));
+				aux::mutable_buffers b(buffer_sequence_begin(bufs), buffer_sequence_end(bufs));
 				assert(!b.empty());
 				abort_recv_handlers();
 				return receive_from_impl(b, &sender, 0, ec);
@@ -644,14 +650,14 @@ namespace sim
 			virtual std::string label() const override final
 			{ return m_bound_to.address().to_string(); }
 
-			void async_receive_from_impl(std::vector<asio::mutable_buffer> const& bufs
+			void async_receive_from_impl(aux::mutable_buffers const& bufs
 				, udp::endpoint* sender
 				, socket_base::message_flags flags
 				, aux::function<void(boost::system::error_code const&
 					, std::size_t)> handler);
 
 			std::size_t receive_from_impl(
-				std::vector<asio::mutable_buffer> const& bufs
+				aux::mutable_buffers const& bufs
 				, udp::endpoint* sender
 				, socket_base::message_flags flags
 				, boost::system::error_code& ec);
@@ -666,7 +672,7 @@ namespace sim
 			void abort_send_handlers();
 			void abort_recv_handlers();
 
-			std::size_t send_to_impl(std::vector<asio::const_buffer> const& b
+			std::size_t send_to_impl(aux::const_buffers const& b
 				, udp::endpoint const& dst, message_flags flags
 				, boost::system::error_code& ec);
 
@@ -692,7 +698,7 @@ namespace sim
 
 			// if we have an outstanding read operation, this is the buffer to
 			// receive into
-			std::vector<asio::mutable_buffer> m_recv_buffer;
+			aux::mutable_buffers m_recv_buffer;
 
 			// if we have an outstanding receive operation, this may point to an
 			// endpoint to fill in the senders IP in
@@ -779,7 +785,7 @@ namespace sim
 				, aux::function<void(boost::system::error_code const&
 					, std::size_t)> handler)
 			{
-				std::vector<asio::const_buffer> b(buffer_sequence_begin(bufs), buffer_sequence_end(bufs));
+				aux::const_buffers b(buffer_sequence_begin(bufs), buffer_sequence_end(bufs));
 				abort_send_handlers();
 				async_write_some_impl(b, std::move(handler));
 			}
@@ -804,7 +810,7 @@ namespace sim
 				, boost::system::error_code& ec)
 			{
 				assert(m_non_blocking && "blocking operations not supported");
-				std::vector<asio::mutable_buffer> b(buffer_sequence_begin(bufs), buffer_sequence_end(bufs));
+				aux::mutable_buffers b(buffer_sequence_begin(bufs), buffer_sequence_end(bufs));
 				return read_some_impl(b, ec);
 			}
 
@@ -813,7 +819,7 @@ namespace sim
 				, boost::system::error_code& ec)
 			{
 				assert(m_non_blocking && "blocking operations not supported");
-				std::vector<asio::const_buffer> b(buffer_sequence_begin(bufs), buffer_sequence_end(bufs));
+				aux::const_buffers b(buffer_sequence_begin(bufs), buffer_sequence_end(bufs));
 				return write_some_impl(b, ec);
 			}
 
@@ -822,7 +828,7 @@ namespace sim
 				, aux::function<void(boost::system::error_code const&
 					, std::size_t)> handler)
 			{
-				std::vector<asio::mutable_buffer> b(buffer_sequence_begin(bufs), buffer_sequence_end(bufs));
+				aux::mutable_buffers b(buffer_sequence_begin(bufs), buffer_sequence_end(bufs));
 				abort_recv_handlers();
 
 				async_read_some_impl(b, std::move(handler));
@@ -858,17 +864,17 @@ namespace sim
 			void maybe_wakeup_reader();
 			void maybe_wakeup_writer();
 
-			void async_write_some_impl(std::vector<asio::const_buffer> const& bufs
+			void async_write_some_impl(aux::const_buffers const& bufs
 				, aux::function<void(boost::system::error_code const&, std::size_t)> handler);
-			void async_read_some_impl(std::vector<asio::mutable_buffer> const& bufs
+			void async_read_some_impl(aux::mutable_buffers const& bufs
 				, aux::function<void(boost::system::error_code const&, std::size_t)> handler);
 			void async_wait_read_impl(
 				aux::function<void(boost::system::error_code const&)> handler);
 			void async_wait_write_impl(
 				aux::function<void(boost::system::error_code const&)> handler);
-			std::size_t write_some_impl(std::vector<asio::const_buffer> const& bufs
+			std::size_t write_some_impl(aux::const_buffers const& bufs
 				, boost::system::error_code& ec);
-			std::size_t read_some_impl(std::vector<asio::mutable_buffer> const& bufs
+			std::size_t read_some_impl(aux::mutable_buffers const& bufs
 				, boost::system::error_code& ec);
 
 			void send_packet(aux::packet p);
@@ -889,7 +895,7 @@ namespace sim
 			aux::function<void(boost::system::error_code const&, std::size_t)> m_send_handler;
 			aux::function<void(boost::system::error_code const&)> m_wait_send_handler;
 
-			std::vector<asio::const_buffer> m_send_buffer;
+			aux::const_buffers m_send_buffer;
 
 			// this is the incoming queue of packets for each socket
 			std::list<aux::packet, aux::mallocator<aux::packet>> m_incoming_queue;
@@ -903,7 +909,7 @@ namespace sim
 			aux::function<void(boost::system::error_code const&)> m_wait_recv_handler;
 
 			// if we have an outstanding buffer to receive into, these are them
-			std::vector<asio::mutable_buffer> m_recv_buffer;
+			aux::mutable_buffers m_recv_buffer;
 
 			asio::high_resolution_timer m_recv_timer;
 
