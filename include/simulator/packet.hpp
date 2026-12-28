@@ -58,8 +58,9 @@ namespace sim { namespace aux {
 
 		boost::system::error_code ec;
 
-		// actual payload
-		std::vector<boost::uint8_t> buffer;
+		// actual payload. This models kernel memory, so it's allocated outside
+		// of operator new
+		std::vector<boost::uint8_t, aux::mallocator<boost::uint8_t>> buffer;
 
 		// used for UDP packets
 		asio::ip::udp::endpoint from;

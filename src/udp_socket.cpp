@@ -251,7 +251,7 @@ namespace ip {
 	}
 
 	std::size_t udp::socket::receive_from_impl(
-		std::vector<asio::mutable_buffer> const& bufs
+		aux::mutable_buffers const& bufs
 		, udp::endpoint* sender
 		, socket_base::message_flags /* flags */
 		, boost::system::error_code& ec)
@@ -325,7 +325,7 @@ namespace ip {
 	}
 
 	void udp::socket::async_receive_from_impl(
-		std::vector<asio::mutable_buffer> const& bufs
+		aux::mutable_buffers const& bufs
 		, udp::endpoint* sender
 		, socket_base::message_flags /* flags */
 		, aux::function<void(boost::system::error_code const&
@@ -362,7 +362,7 @@ namespace ip {
 		m_recv_null_buffers = false;
 	}
 
-	std::size_t udp::socket::send_to_impl(std::vector<asio::const_buffer> const& b
+	std::size_t udp::socket::send_to_impl(aux::const_buffers const& b
 		, udp::endpoint const& dst, message_flags /* flags */
 		, boost::system::error_code& ec)
 	{
@@ -377,7 +377,7 @@ namespace ip {
 
 		ec.clear();
 		std::size_t ret = 0;
-		for (std::vector<asio::const_buffer>::const_iterator i = b.begin()
+		for (aux::const_buffers::const_iterator i = b.begin()
 			, end(b.end()); i != end; ++i)
 		{
 			ret += i->size();
@@ -434,7 +434,7 @@ namespace ip {
 		p.type = aux::packet::type_t::payload;
 		p.from = m_bound_to;
 		p.hops = hops;
-		for (std::vector<asio::const_buffer>::const_iterator i = b.begin()
+		for (aux::const_buffers::const_iterator i = b.begin()
 			, end(b.end()); i != end; ++i)
 		{
 			p.buffer.insert(p.buffer.end(), static_cast<std::uint8_t const*>(i->data())
